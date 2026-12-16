@@ -50,7 +50,7 @@ from app.protocol import (
 )
 from app.watchface import inspect_watchface_bin
 
-DEFAULT_WATCH_ADDRESS = "78:02:B7:75:8C:53"
+DEFAULT_WATCH_ADDRESS = "AA:BB:CC:DD:EE:FF"
 WATCHFACE_CHUNK_PACING_SEC = 0.015
 WATCHFACE_MAX_RESENDS = 25
 

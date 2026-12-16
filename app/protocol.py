@@ -7,7 +7,7 @@ from datetime import datetime
 import time
 from typing import Any
 
-# GATT Services & Characteristics verified on DM58 hardware (78:02:B7:75:8C:53)
+# GATT Services & Characteristics verified on DM58 hardware (ATS3085L)
 UUID_SERVICE_CMD = "000055ff-0000-1000-8000-00805f9b34fb"
 UUID_CHAR_CMD_WRITE = "000035f1-0000-1000-8000-00805f9b34fb"
 UUID_CHAR_CMD_NOTIFY = "000035f2-0000-1000-8000-00805f9b34fb"
