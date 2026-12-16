@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VWAR T-Rex 3 / DM58 Control Center</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">DM58</div>
+        <div>
+          <h1 class="brand-title">VWAR T-Rex 3 / DM58 Control Center</h1>
+          <div class="brand-sub">GloryFitPro BLE · Localhost Tactical Console</div>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <div id="bleStatusPill" class="status-pill disconnected">
+          <span id="bleStatusDot" class="dot err"></span>
+          <span id="bleStatusText">Desconectado</span>
+          <span id="bleMetaText" class="mono">MAC: — · MTU: —</span>
+        </div>
+        <div class="status-pill" title="Estado del WebSocket /ws">
+          <span id="wsStatusDot" class="dot warn"></span>
+          <span id="wsStatusText">WS: Conectando</span>
+        </div>
+      </div>
+
+      <div class="ble-quick-controls">
+        <input
+          id="bleMacInput"
+          class="mac-input"
+          type="text"
+          value="78:02:B7:75:8C:53"
+          placeholder="78:02:B7:75:8C:53"
+          aria-label="Dirección MAC BLE"
+        />
+        <button id="btnScanBle" class="btn btn-cyan" type="button">Escanear</button>
+        <button id="btnConnectBle" class="btn btn-primary" type="button">Conectar</button>
+        <button id="btnDisconnectBle" class="btn btn-danger" type="button">Desconectar</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar" role="tablist" aria-label="Secciones">
+      <button class="tab-btn active" type="button" data-tab="panel" role="tab" aria-selected="true">Panel</button>
+      <button class="tab-btn" type="button" data-tab="bridge" role="tab" aria-selected="false">Puente PC ↔ Reloj</button>
+      <button class="tab-btn" type="button" data-tab="watchfaces" role="tab" aria-selected="false">Estudio de Esferas</button>
+      <button class="tab-btn" type="button" data-tab="blelab" role="tab" aria-selected="false">Laboratorio BLE</button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: PANEL -->
+      <section id="tab-panel" class="tab-panel active" role="tabpanel">
+        <!-- Telemetry Cards -->
+        <div class="grid-4">
+          <div class="metric-card">
+            <span class="metric-label">Batería</span>
+            <span id="statBattery" class="metric-value accent-orange">—%</span>
+            <span id="statCharging" class="metric-sub">Estado: —</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Pasos hoy</span>
+            <span id="statSteps" class="metric-value accent-cyan">—</span>
+            <span id="statActivitySub" class="metric-sub">0 m · 0 kcal</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Firmware / Modelo / HW</span>
+            <span id="statModel" class="metric-value" style="font-size: 18px;">—</span>
+            <span id="statFwHw" class="metric-sub">FW: — · HW: —</span>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Último evento</span>
+            <span id="statLastEventTime" class="metric-value" style="font-size: 18px;">—</span>
+            <span id="statLastEventDetail" class="metric-sub">Sin eventos recientes</span>
+          </div>
+        </div>
+
+        <!-- Quick Actions & BLE Scan Results -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Acciones Rápidas</h2>
+              <span class="badge badge-orange">BLE Directo</span>
+            </div>
+            <div class="btn-group">
+              <button id="btnSyncTime" class="btn btn-primary" type="button">Sincronizar Hora</button>
+              <button id="btnRefreshInfo" class="btn btn-cyan" type="button">Actualizar Datos</button>
+              <button id="btnFindStart" class="btn" type="button">Buscar Reloj (Vibrar)</button>
+              <button id="btnFindStop" class="btn btn-danger" type="button">Detener Vibración</button>
+            </div>
+            <p class="card-subtitle">
+              Sincroniza reloj/zona horaria, solicita batería/pasos/alarmas o activa la vibración del DM58.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Dispositivos BLE Descubiertos</h2>
+              <button id="btnPanelScan" class="btn btn-sm btn-cyan" type="button">Escanear BLE</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nombre</th>
+                    <th>MAC</th>
+                    <th>RSSI</th>
+                    <th>Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="scanResultsBody">
+                  <tr>
+                    <td colspan="4" class="metric-sub">Pulsa «Escanear» para buscar dispositivos cercanos.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notify & Weather -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Enviar Notificación</h2>
+              <span class="badge badge-cyan">CMD 0xB0</span>
+            </div>
+            <form id="notifyForm" class="field" style="gap: 10px;">
+              <div class="field-row">
+                <label class="field">
+                  Título
+                  <input id="notifyTitle" type="text" value="Alerta PC" maxlength="64" required />
+                </label>
+                <label class="field">
+                  Icono (0–255)
+                  <select id="notifyIcon">
+                    <option value="4" selected>4 — Mensaje / App</option>
+                    <option value="1">1 — Llamada</option>
+                    <option value="2">2 — SMS</option>
+                    <option value="3">3 — Correo</option>
+                    <option value="5">5 — Sistema / Alerta</option>
+                    <option value="0">0 — Genérico</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field">
+                Mensaje
+                <textarea id="notifyBody" maxlength="160" required>Mensaje de prueba desde Control Center</textarea>
+              </label>
+              <div>
+                <button class="btn btn-primary" type="submit">Enviar al Reloj</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Sincronizar Clima</h2>
+              <label class="checkbox-inline">
+                <input id="weatherUseOpenMeteo" type="checkbox" />
+                Usar Open-Meteo (GPS)
+              </label>
+            </div>
+            <form id="weatherForm" class="field" style="gap: 10px;">
+              <label class="field">
+                Ciudad
+                <input id="weatherCity" type="text" value="Madrid" required />
+              </label>
+
+              <div id="weatherOpenMeteoFields" class="field-row hidden">
+                <label class="field">
+                  Latitud
+                  <input id="weatherLat" type="number" step="0.0001" value="40.4168" />
+                </label>
+                <label class="field">
+                  Longitud
+                  <input id="weatherLon" type="number" step="0.0001" value="-3.7038" />
+                </label>
+              </div>
+
+              <div id="weatherManualFields" class="field" style="gap: 10px;">
+                <div class="field-row">
+                  <label class="field">
+                    Temp actual (°C)
+                    <input id="weatherTemp" type="number" step="1" value="22" />
+                  </label>
+                  <label class="field">
+                    Máxima (°C)
+                    <input id="weatherHigh" type="number" step="1" value="26" />
+                  </label>
+                  <label class="field">
+                    Mínima (°C)
+                    <input id="weatherLow" type="number" step="1" value="14" />
+                  </label>
+                </div>
+                <div class="field-row">
+                  <label class="field">
+                    Humedad (%)
+                    <input id="weatherHumidity" type="number" min="0" max="100" value="45" />
+                  </label>
+                  <label class="field">
+                    Índice UV (0–15)
+                    <input id="weatherUv" type="number" min="0" max="15" value="3" />
+                  </label>
+                  <label class="field">
+                    Condición
+                    <select id="weatherCondition">
+                      <option value="clear">Despejado</option>
+                      <option value="partly_cloudy">Parcialmente nublado</option>
+                      <option value="cloudy">Nublado</option>
+                      <option value="light_rain">Lluvia ligera</option>
+                      <option value="rain">Lluvia</option>
+                      <option value="heavy_rain">Lluvia fuerte</option>
+                      <option value="showers">Chubascos</option>
+                      <option value="thunderstorm">Tormenta</option>
+                      <option value="hail">Granizo</option>
+                      <option value="light_snow">Nieve ligera</option>
+                      <option value="snow">Nieve</option>
+                      <option value="heavy_snow">Nieve fuerte</option>
+                      <option value="fog">Niebla</option>
+                      <option value="sleet">Aguanieve</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
+              <div>
+                <button class="btn btn-cyan" type="submit">Sincronizar Clima</button>
+              </div>
+              <p id="weatherModeNote" class="card-subtitle">
+                Con <strong>Open-Meteo (GPS)</strong> activado envía <strong>clima actual + pronóstico 24h/7d con amanecer y atardecer</strong> al DM58.
+              </p>
+            </form>
+          </div>
+        </div>
+
+        <!-- Alarms & Quick Contacts -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Alarmas (5 ranuras)</h2>
+              <button id="btnSaveAlarms" class="btn btn-primary btn-sm" type="button">Guardar Alarmas</button>
+            </div>
+            <div id="alarmsContainer" class="field" style="gap: 8px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Contactos Rápidos (máx. 20)</h2>
+              <div class="btn-group">
+                <button id="btnAddContact" class="btn btn-sm" type="button">+ Añadir</button>
+                <button id="btnSaveContacts" class="btn btn-primary btn-sm" type="button">Sincronizar Contactos</button>
+              </div>
+            </div>
+            <div id="contactsContainer" class="field" style="gap: 8px;"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PUENTE PC <-> RELOJ -->
+      <section id="tab-bridge" class="tab-panel" role="tabpanel">
+        <div class="grid-2">
+          <!-- Macro Mapper -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Mapeador de Macros (Reloj → PC)</h2>
+              <button id="btnSaveMacros" class="btn btn-primary btn-sm" type="button">Guardar Macros</button>
+            </div>
+            <p class="card-subtitle">
+              Asigna acciones del escritorio Linux (`playerctl`, `pactl`, `xdotool`, `notify-send`) a los eventos recibidos desde el reloj.
+            </p>
+            <div class="profile-bar">
+              <span class="metric-label">Perfiles rápidos:</span>
+              <div class="btn-group">
+                <button id="btnProfileMedia" class="btn btn-sm profile-btn" type="button" data-profile="media">Modo Multimedia</button>
+                <button id="btnProfilePresentation" class="btn btn-sm profile-btn" type="button" data-profile="presentation">Modo Presentación / Reuniones</button>
+                <button id="btnProfileFocus" class="btn btn-sm profile-btn" type="button" data-profile="focus">Modo Enfoque</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Evento del Reloj</th>
+                    <th>Acción en PC</th>
+                  </tr>
+                </thead>
+                <tbody id="macrosTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Pomodoro Timer -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Temporizador Pomodoro</h2>
+              <span id="pomodoroPhaseBadge" class="badge badge-cyan">IDLE</span>
+            </div>
+
+            <div class="pomodoro-display">
+              <div>
+                <div class="metric-label">Cuenta atrás</div>
+                <div id="pomodoroClock" class="pomodoro-clock">00:00</div>
+              </div>
+              <div style="text-align: right;">
+                <div class="metric-label">Ciclo actual</div>
+                <div id="pomodoroCycleText" class="mono" style="font-size: 16px;">0 / 0</div>
+              </div>
+            </div>
+
+            <form id="pomodoroForm" class="field" style="gap: 10px;">
+              <div class="field-row">
+                <label class="field">
+                  Trabajo (min)
+                  <input id="pomoWorkMin" type="number" step="0.5" min="0.5" value="25" required />
+                </label>
+                <label class="field">
+                  Descanso (min)
+                  <input id="pomoBreakMin" type="number" step="0.5" min="0" value="5" required />
+                </label>
+                <label class="field">
+                  Ciclos (1–24)
+                  <input id="pomoCycles" type="number" min="1" max="24" value="4" required />
+                </label>
+              </div>
+              <div class="btn-group">
+                <button class="btn btn-primary" type="submit">Iniciar Pomodoro</button>
+                <button id="btnStopPomodoro" class="btn btn-danger" type="button">Detener</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Automatic Linux MPRIS Media Bridge -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Puente Automático Linux Media → Reloj</h2>
+            <div class="btn-group">
+              <span id="mediaBridgePlayerctlBadge" class="badge">playerctl: —</span>
+              <span id="mediaBridgeStateBadge" class="badge badge-cyan">Detenido</span>
+            </div>
+          </div>
+          <p class="card-subtitle">
+            Sincroniza automáticamente artista, canción, estado play/pause y volumen del escritorio Linux (MPRIS / <code>playerctl</code>) hacia el DM58 (<code>CMD 0xE2</code>).
+          </p>
+          <div class="media-bridge-track">
+            <div>
+              <div class="metric-label">Última pista detectada</div>
+              <div id="mediaBridgeTrackText" class="mono">Sin reproducción detectada</div>
+            </div>
+            <span id="mediaBridgePlayBadge" class="badge">—</span>
+          </div>
+          <div class="btn-group">
+            <button id="btnToggleMediaBridge" class="btn btn-primary" type="button">Activar sincronización playerctl</button>
+            <button id="btnRefreshMediaBridge" class="btn btn-sm" type="button">Actualizar estado</button>
+          </div>
+        </div>
+
+        <!-- Media Metadata + Curl Helper -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Enviar Info Multimedia al Reloj</h2>
+              <span class="badge badge-orange">CMD 0xE2</span>
+            </div>
+            <form id="musicForm" class="field" style="gap: 10px;">
+              <div class="field-row">
+                <label class="field">
+                  Artista
+                  <input id="musicArtist" type="text" value="Daft Punk" required />
+                </label>
+                <label class="field">
+                  Pista / Canción
+                  <input id="musicTrack" type="text" value="Veridis Quo" required />
+                </label>
+              </div>
+              <div class="field-row">
+                <label class="field">
+                  Volumen actual (0–63)
+                  <input id="musicVolCur" type="number" min="0" max="63" value="10" required />
+                </label>
+                <label class="field">
+                  Volumen máx (1–63)
+                  <input id="musicVolMax" type="number" min="1" max="63" value="15" required />
+                </label>
+                <label class="checkbox-inline" style="align-self: end; padding-bottom: 6px;">
+                  <input id="musicPlaying" type="checkbox" checked />
+                  Reproduciendo
+                </label>
+              </div>
+              <div>
+                <button class="btn btn-cyan" type="submit">Enviar al Reproductor del Reloj</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Ejemplo `curl` para Scripts Linux</h2>
+              <button id="btnCopyCurl" class="btn btn-sm" type="button">Copiar comando</button>
+            </div>
+            <p class="card-subtitle">
+              Úsalo desde `cron`, `systemd`, compilaciones o alertas de servidor para notificar directamente en tu muñeca:
+            </p>
+            <pre id="curlExampleCode" class="code-block"></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ESTUDIO DE ESFERAS -->
+      <section id="tab-watchfaces" class="tab-panel" role="tabpanel">
+        <div class="info-banner">
+          <strong>Protocolo DM58 v4 (466×466, máx. 664 KB) verificado con esferas oficiales.</strong> Antes de transferir se valida automáticamente versión v4, CRC32, resolución y tamaño.
+        </div>
+
+        <div class="grid-watchface">
+          <!-- Watchface Builder Form -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Constructor Pro de Esfera 466×466</h2>
+              <span id="wfVersionBadge" class="badge badge-orange">DM58 v4</span>
+            </div>
+            <form id="watchfaceForm" class="field" style="gap: 10px;">
+              <div class="field-row">
+                <label class="field">
+                  Plantilla
+                  <select id="wfTemplate">
+                    <option value="day_night_horizon" selected>Horizonte Día/Noche Ultra (Estilo A)</option>
+                    <option value="swiss_chrono_day_night">Cronógrafo Suizo Día/Noche (Estilo B)</option>
+                    <option value="vintage_moonphase">VWAR Vintage Lunar (Blanco Perla · 4 Fases)</option>
+                    <option value="dev_terminal">Pizarra Matemática HD (Globo Solar · 4 Fases)</option>
+                    <option value="solar_cycle">Ciclo Solar 24h</option>
+                    <option value="tactical_chrono">Tactical Chrono</option>
+                    <option value="cyber_telemetry">Cyber Telemetry HUD</option>
+                    <option value="minimal_classic">Minimal Classic</option>
+                  </select>
+                </label>
+                <label class="field">
+                  Versión compresión
+                  <select id="wfVersion">
+                    <option value="4" selected>v4 — DM58 Hardware Verificado</option>
+                    <option value="3">v3 (Legacy)</option>
+                  </select>
+                </label>
+              </div>
+              <p id="wfTemplateDesc" class="card-subtitle"></p>
+
+              <div class="field-row">
+                <label class="field">
+                  Nombre de archivo / esfera
+                  <input id="wfName" type="text" value="T-Rex Horizon Pro" required />
+                </label>
+                <label class="field">
+                  Etiqueta visible
+                  <input id="wfLabel" type="text" value="VWAR TREX 3" maxlength="24" />
+                </label>
+              </div>
+
+              <div class="field-row">
+                <label class="field">
+                  Color fondo
+                  <input id="wfBgColor" type="color" value="#080e1c" />
+                </label>
+                <label class="field">
+                  Color acento
+                  <input id="wfAccentColor" type="color" value="#f97316" />
+                </label>
+                <label class="field">
+                  Acento secundario
+                  <input id="wfSecondaryColor" type="color" value="#38bdf8" />
+                </label>
+                <label class="field">
+                  Color texto
+                  <input id="wfTextColor" type="color" value="#f8fafc" />
+                </label>
+              </div>
+
+              <div class="checkbox-grid">
+                <label class="checkbox-inline">
+                  <input id="wfEnableAnimation" type="checkbox" checked />
+                  Animación (12 frames)
+                </label>
+                <label class="checkbox-inline">
+                  <input id="wfEnableDayNight" type="checkbox" checked />
+                  Cielo Día↔Noche
+                </label>
+                <label class="checkbox-inline">
+                  <input id="wfEnableHands" type="checkbox" checked />
+                  Manecillas / Orbital
+                </label>
+                <label class="checkbox-inline">
+                  <input id="wfShowSteps" type="checkbox" checked />
+                  Mostrar bloque pasos
+                </label>
+              </div>
+
+              <div class="field-row" style="align-items: end;">
+                <label class="field">
+                  Imagen de fondo opcional (PNG/JPG)
+                  <input id="wfBgFile" type="file" accept="image/*" />
+                </label>
+                <div class="btn-group" style="padding-bottom: 2px;">
+                  <button id="btnClearWfImage" class="btn btn-sm" type="button">Quitar imagen</button>
+                </div>
+              </div>
+
+              <div class="btn-group">
+                <button class="btn btn-primary" type="submit">Compilar .bin</button>
+              </div>
+            </form>
+
+            <!-- Build Output & DM58 Flash Budget Meter -->
+            <div id="wfBuildOutput" class="hidden" style="border-top: 1px solid var(--border); padding-top: 12px;">
+              <div class="card-header">
+                <strong id="wfBuildFilename" class="mono"></strong>
+                <div class="btn-group">
+                  <a id="wfBuildDownload" class="btn btn-cyan btn-sm" href="#" download>Descargar .bin</a>
+                  <button id="btnUploadBuiltWatchface" class="btn btn-primary btn-sm" type="button" disabled>Subir al DM58</button>
+                </div>
+              </div>
+
+              <div class="budget-meter">
+                <div class="budget-header">
+                  <span class="metric-label">Presupuesto Flash DM58 (Límite 664 KB / 679,936 B)</span>
+                  <span id="wfBudgetValue" class="mono">0.0 KB / 664.0 KB</span>
+                </div>
+                <div class="budget-track">
+                  <div id="wfBudgetBar" class="budget-fill ok" style="width: 0%;"></div>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 10px;">
+                <img id="wfCompiledPreview" class="compiled-preview-img" alt="Vista previa compilada" />
+                <div class="field" style="gap: 6px; flex: 1;">
+                  <div class="mono" id="wfBuildMeta"></div>
+                  <div class="mono" id="wfBuildCrc"></div>
+                  <div class="mono" id="wfBuildDetails"></div>
+                  <div id="wfBuildBadges" class="btn-group"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live BLE Watchface Upload Progress -->
+            <div id="wfUploadProgressWrap" class="budget-meter upload-progress-wrap hidden">
+              <div class="budget-header">
+                <span class="metric-label">Progreso de Subida BLE</span>
+                <span id="wfUploadProgressText" class="mono">En espera</span>
+              </div>
+              <div class="budget-track">
+                <div id="wfUploadProgressBar" class="budget-fill ok" style="width: 0%;"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live 24h Day/Night & Motion Simulator -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Simulador 24h Día↔Noche y Movimiento</h2>
+              <div class="btn-group">
+                <span id="simPhaseBadge" class="badge badge-cyan">Día</span>
+                <span id="simStatusText" class="badge">10:09:30 · F00</span>
+              </div>
+            </div>
+            <div class="canvas-stage">
+              <div class="watch-bezel">
+                <canvas id="watchfaceCanvas" width="466" height="466"></canvas>
+              </div>
+              <div class="btn-group">
+                <button id="btnToggleMotion" class="btn btn-primary btn-sm" type="button">▶ Simular Movimiento</button>
+                <button id="btnSweepDayNight" class="btn btn-cyan btn-sm" type="button">☀ Ciclo 24h Rápido</button>
+              </div>
+              <div class="sim-controls-grid">
+                <label class="slider-field">
+                  <span class="slider-head"><span>Hora</span><strong id="simHourVal" class="mono">10h</strong></span>
+                  <input id="simHour" type="range" min="0" max="23" step="1" value="10" />
+                </label>
+                <label class="slider-field">
+                  <span class="slider-head"><span>Minuto</span><strong id="simMinuteVal" class="mono">09m</strong></span>
+                  <input id="simMinute" type="range" min="0" max="59" step="1" value="9" />
+                </label>
+                <label class="slider-field">
+                  <span class="slider-head"><span>Batería</span><strong id="simBatteryVal" class="mono">85%</strong></span>
+                  <input id="simBattery" type="range" min="0" max="100" step="1" value="85" />
+                </label>
+                <label class="slider-field">
+                  <span class="slider-head"><span>Pasos</span><strong id="simStepsVal" class="mono">6,420</strong></span>
+                  <input id="simSteps" type="range" min="0" max="20000" step="100" value="6420" />
+                </label>
+                <label class="slider-field">
+                  <span class="slider-head"><span>Pulso BPM</span><strong id="simHeartRateVal" class="mono">72 bpm</strong></span>
+                  <input id="simHeartRate" type="range" min="45" max="180" step="1" value="72" />
+                </label>
+                <label class="slider-field">
+                  <span class="slider-head"><span>Temperatura</span><strong id="simTempCVal" class="mono">22°C</strong></span>
+                  <input id="simTempC" type="range" min="-10" max="45" step="1" value="22" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Installed Watchfaces on DM58 (CMD 0xe3) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Esferas Instaladas en tu DM58 (CMD 0xe3)</h2>
+            <button id="btnRefreshInstalled" class="btn btn-sm btn-cyan" type="button">Actualizar</button>
+          </div>
+          <div class="installed-meta-grid">
+            <div class="metric-card">
+              <span class="metric-label">Pantalla</span>
+              <span id="installedScreenMeta" class="metric-value" style="font-size: 16px;">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Tamaño máx.</span>
+              <span id="installedMaxSizeMeta" class="metric-value" style="font-size: 16px;">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Código modelo dial</span>
+              <span id="installedModelMeta" class="metric-value" style="font-size: 16px;">—</span>
+            </div>
+            <div class="metric-card">
+              <span class="metric-label">Esferas detectadas</span>
+              <span id="installedCountMeta" class="metric-value" style="font-size: 16px;">0</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>ID Hex</th>
+                  <th>ID Dec</th>
+                  <th>Versión</th>
+                  <th>Flags</th>
+                  <th>Estado</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody id="installedWatchfacesBody">
+                <tr>
+                  <td colspan="7" class="metric-sub">Conecta el reloj DM58 para consultar las esferas instaladas (CMD 0xe3).</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Zepp OS importer (download/) -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Importar Esferas (carpeta <code>download/</code>)</h2>
+            <div class="btn-group">
+              <button id="btnImportsRefresh" class="btn btn-sm" type="button">Actualizar</button>
+              <button id="btnImportsConvertAll" class="btn btn-sm btn-cyan" type="button">Convertir todas</button>
+            </div>
+          </div>
+          <p class="card-subtitle">
+            Copia aquí los <code>.zip</code> de esferas Zepp OS (Amazfit T-Rex) en <code>download/</code>. Se convierten
+            automáticamente al formato del DM58 (fondos, manecillas, dígitos, pasos, batería, pulso…). Lo dinámico que el
+            reloj no soporta se omite y se indica abajo.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Origen</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="importsBody"></tbody>
+            </table>
+          </div>
+          <div id="importReport" class="hidden">
+            <h3 id="importReportTitle" class="card-title"></h3>
+            <img id="importReportPreview" alt="Vista previa" width="233" height="233" />
+            <pre id="importReportText" class="mono"></pre>
+          </div>
+        </div>
+
+        <!-- Saved Watchfaces & Bin Inspector -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Esferas Guardadas (`data/watchfaces`)</h2>
+              <button id="btnRefreshWatchfaces" class="btn btn-sm" type="button">Actualizar</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Archivo</th>
+                    <th>Tamaño</th>
+                    <th>Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="watchfacesListBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Inspector de Archivos `.bin`</h2>
+              <span class="badge">Header + Bloques</span>
+            </div>
+            <form id="inspectBinForm" class="btn-group">
+              <input id="inspectBinFile" type="file" accept=".bin" style="flex: 1;" />
+              <button class="btn btn-cyan" type="submit">Inspeccionar .bin</button>
+            </form>
+            <div id="inspectSummary" class="mono" style="font-size: 12px; color: var(--text-secondary);">
+              Selecciona un archivo <code>.bin</code> o pulsa «Inspeccionar» en una esfera guardada.
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID / Bloque</th>
+                    <th>Pos (X,Y)</th>
+                    <th>Tamaño</th>
+                    <th>Frames</th>
+                    <th>LZ4 / Magic</th>
+                  </tr>
+                </thead>
+                <tbody id="inspectBlocksBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: LABORATORIO BLE -->
+      <section id="tab-blelab" class="tab-panel" role="tabpanel">
+        <div class="grid-2">
+          <!-- GATT Services -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Servicios y Características GATT</h2>
+              <button id="btnRefreshServices" class="btn btn-cyan btn-sm" type="button">Refrescar Servicios</button>
+            </div>
+            <div id="servicesList" class="services-list">
+              <p class="metric-sub">Conecta el reloj y pulsa «Refrescar Servicios».</p>
+            </div>
+          </div>
+
+          <!-- Probes & Raw Write -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Sondas y Escritura Raw Hex</h2>
+              <span class="badge badge-orange">Sniffer TX</span>
+            </div>
+
+            <form id="probeForm" class="field" style="gap: 8px;">
+              <label class="field">
+                Sonda rápida GET (`01 CMD aa aa`) — byte hex o decimal
+                <div class="btn-group">
+                  <input id="probeCmdInput" type="text" value="0xa4" placeholder="0xa4" style="max-width: 120px;" required />
+                  <button class="btn btn-primary" type="submit">Enviar Sonda</button>
+                </div>
+              </label>
+              <div class="btn-group">
+                <button class="btn btn-sm probe-preset" type="button" data-cmd="0xa4">0xA4 Info</button>
+                <button class="btn btn-sm probe-preset" type="button" data-cmd="0xa2">0xA2 Batería</button>
+                <button class="btn btn-sm probe-preset" type="button" data-cmd="0xc3">0xC3 Pasos</button>
+                <button class="btn btn-sm probe-preset" type="button" data-cmd="0xc7">0xC7 Alarmas</button>
+              </div>
+            </form>
+
+            <hr style="border: none; border-top: 1px solid var(--border); width: 100%;" />
+
+            <form id="rawWriteForm" class="field" style="gap: 8px;">
+              <label class="field">
+                Characteristic UUID
+                <input
+                  id="rawCharUuid"
+                  type="text"
+                  value="000034f1-0000-1000-8000-00805f9b34fb"
+                  class="mono"
+                  required
+                />
+              </label>
+              <label class="field">
+                Payload Hexadecimal
+                <input
+                  id="rawHexData"
+                  type="text"
+                  placeholder="01 a4 aa aa"
+                  class="mono"
+                  required
+                />
+              </label>
+              <div class="btn-group" style="justify-content: space-between;">
+                <label class="checkbox-inline">
+                  <input id="rawWithResponse" type="checkbox" />
+                  Write with response
+                </label>
+                <button class="btn btn-cyan" type="submit">Enviar Raw Hex</button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Live Console -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Consola BLE en Tiempo Real (`/ws`)</h2>
+            <div class="btn-group">
+              <button id="btnToggleAutoScroll" class="btn btn-sm btn-cyan" type="button">Auto-scroll: ON</button>
+              <button id="btnClearLogs" class="btn btn-sm btn-danger" type="button">Limpiar</button>
+            </div>
+          </div>
+          <div id="logConsole" class="log-console"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
