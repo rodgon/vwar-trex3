@@ -2,6 +2,8 @@
 
 Suite local en **Python + FastAPI + Bleak + HTML/JS** para controlar, automatizar y crear esferas personalizadas (`.bin` v4) para smartwatches **DM58 / VWAR T-Rex 3** (SoC Actions `ATS3085L`, plataforma `GloryFitPro`) directamente desde Linux por Bluetooth Low Energy (BLE), sin depender de la nube ni de la aplicación móvil propietaria.
 
+> **Enfoque del proyecto (nota sobre la interfaz):** la interfaz web (`static/`) es deliberadamente sencilla y funcional (*tosca* en lo visual), ya que el objetivo principal y el núcleo real del programa era lograr **conectarse al reloj por BLE** y **diseñar, convertir y subir nuevas esferas**. El resto de pestañas y utilidades (`Puente PC ↔ Reloj`, Pomodoro, macros y `Laboratorio BLE`) quedan como entorno de laboratorio experimental.
+
 ---
 
 ## Qué hemos logrado (Ingeniería Inversa & Capacidades)
